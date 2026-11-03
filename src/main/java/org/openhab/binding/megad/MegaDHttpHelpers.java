@@ -43,6 +43,8 @@ public class MegaDHttpHelpers {
     @Nullable
     HttpClient httpClient = null;
     private static final Charset CP1251 = Charset.forName("windows-1251");
+    private static final int DEFAULT_TIMEOUT_MS = 300;
+    private int defaultTimeout = DEFAULT_TIMEOUT_MS;
 
     public MegaDHTTPResponse request(String urlString, int timeout) {
         MegaDHTTPResponse megaDHTTPResponse = new MegaDHTTPResponse();
@@ -58,8 +60,6 @@ public class MegaDHttpHelpers {
                         megaDHTTPResponse.setResponseCode(HttpStatus.OK_200);
                         megaDHTTPResponse
                                 .setResponseResult(new String(response.getContent(), CP1251).trim().replace("\"", ""));
-                        logger.trace("Http response from url {} is {}", urlString,
-                                megaDHTTPResponse.getResponseResult());
                     } else {
                         logger.error("Megad request resulted in HTTP {} with message: {}", response.getStatus(),
                                 response.getReason());
@@ -73,7 +73,7 @@ public class MegaDHttpHelpers {
     }
 
     public MegaDHTTPResponse request(String urlString) {
-        return request(urlString, 300);
+        return request(urlString, defaultTimeout);
     }
 
     public void sendToLCDrawStream(String hostname, String request) {
@@ -89,7 +89,6 @@ public class MegaDHttpHelpers {
                 data[degreeIndex] = (byte) 0xdf;
             }
             output.write(data);
-            logger.trace("LCD send: {}", data);
         } catch (UnknownHostException ex) {
             logger.error("Server not found: {}", ex.getMessage());
         } catch (IOException ex) {
@@ -99,5 +98,9 @@ public class MegaDHttpHelpers {
 
     public void setHttpClient(HttpClient httpClient) {
         this.httpClient = httpClient;
+    }
+
+    public void setDefaultTimeout(int timeoutMs) {
+        this.defaultTimeout = timeoutMs > 0 ? timeoutMs : DEFAULT_TIMEOUT_MS;
     }
 }

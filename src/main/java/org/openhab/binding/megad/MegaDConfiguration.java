@@ -29,6 +29,8 @@ public class MegaDConfiguration {
     public int refresh = 0;
     public boolean ping = true;
     public boolean setup = true;
+    public int timeout = 300;
+    public int failLimit = 3;
     public String red = "";
     public String green = "";
     public String blue = "";

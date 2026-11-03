@@ -41,7 +41,9 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
@@ -115,6 +117,13 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
     Long lastRefresh = 0L;
     Long lastPropertiesRefresh = 0L;
 
+    // Liveness is derived from a shared "cmd=all" poll whose result is reused as a snapshot
+    // by port refreshes, so the bridge does not compete with ports for the device's sockets
+    private static final long ALL_PORTS_CACHE_TTL_MS = TimeUnit.MILLISECONDS.toMillis(500);
+    private final AtomicInteger consecutivePollFailures = new AtomicInteger();
+    private volatile long lastAllPortsPoll;
+    private volatile Map<String, String> allPortsSnapshot = Map.of();
+
     public BlockingQueue<MegaDPooler> sendQueue = new LinkedBlockingQueue<>();
     public BlockingQueue<MegaDRs485Handler> sendRs485Queue = new LinkedBlockingQueue<>();
 
@@ -140,6 +149,7 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
     @Override
     public void initialize() {
         config = getConfigAs(MegaDConfiguration.class);
+        httpHelper.setDefaultTimeout(config.timeout);
         megaDHardware = new MegaDHardware(Objects.requireNonNull(config).hostname, config.password, httpHelper);
         MegaDHTTPResponse response = httpHelper.request(megaUrl("tget=1"));
         if (response.getResponseCode() >= 400) {
@@ -220,7 +230,9 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
 
         final ScheduledFuture<?> refreshPollingJob = this.refreshPollingJob;
         if (refreshPollingJob == null || refreshPollingJob.isCancelled()) {
-            this.refreshPollingJob = scheduler.scheduleWithFixedDelay(this::refresh, 0, 1000, TimeUnit.MILLISECONDS);
+            // stagger start so that several bridges do not poll the device at the same instant
+            this.refreshPollingJob = scheduler.scheduleWithFixedDelay(this::refresh,
+                    ThreadLocalRandom.current().nextLong(1000), 1000, TimeUnit.MILLISECONDS);
         } else {
             updateStatus(ThingStatus.OFFLINE);
         }
@@ -254,11 +266,77 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
         }
     }
 
+    /**
+     * Get the statuses reported by a single "cmd=all" request, reusing the cached snapshot while
+     * it is fresh. The reply also serves as the bridge liveness evidence.
+     *
+     * @return port number to port status mapping, or null if the device did not answer
+     */
+    public @Nullable Map<String, String> getAllPortsStatus() {
+        long now = System.currentTimeMillis();
+        if (now - lastAllPortsPoll > ALL_PORTS_CACHE_TTL_MS) {
+            MegaDHTTPResponse response = httpHelper.request(megaUrl("cmd=all"));
+            if (response.getResponseCode() == 200) {
+                lastAllPortsPoll = now;
+                allPortsSnapshot = buildPortStatusMap(response.getResponseResult());
+            } else {
+                allPortsSnapshot = Map.of();
+                return null;
+            }
+        }
+        return allPortsSnapshot;
+    }
+
+    /**
+     * Map "cmd=all" elements to port numbers; the element position is the port number.
+     */
+    private static Map<String, String> buildPortStatusMap(String allValue) {
+        String[] ports = allValue.split(";");
+        Map<String, String> portStatusMap = new HashMap<>();
+        for (int i = 0; i < ports.length; i++) {
+            portStatusMap.put(Integer.toString(i), ports[i]);
+        }
+        return portStatusMap;
+    }
+
+    /**
+     * Status of a single port from the shared "cmd=all" snapshot, refreshing it when expired.
+     *
+     * @return the port status or an empty string when it is not available in a fresh snapshot
+     */
+    private String snapshotStatus(int port) {
+        Map<String, String> snapshot = getAllPortsStatus();
+        if (snapshot != null) {
+            return snapshot.getOrDefault(Integer.toString(port), "");
+        }
+        return "";
+    }
+
+    private void reportPollSuccess() {
+        consecutivePollFailures.set(0);
+        if (!thing.getStatus().equals(ThingStatus.ONLINE)) {
+            logger.info("Device {} answered again, marking ONLINE", config.hostname);
+            updateStatus(ThingStatus.ONLINE);
+        }
+    }
+
+    private void reportPollFailure() {
+        int failures = consecutivePollFailures.incrementAndGet();
+        logger.debug("Device {} did not answer poll {} of {}", config.hostname, failures, getFailLimit());
+        if (failures >= getFailLimit() && thing.getStatus().equals(ThingStatus.ONLINE)) {
+            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR,
+                    "Device not responding to " + failures + " consecutive polls");
+        }
+    }
+
+    private int getFailLimit() {
+        return Math.max(1, config.failLimit);
+    }
+
     private void refreshRs485ThreadJob() {
         logger.debug("Starting refresh rs485 thread");
         while (!Thread.currentThread().isInterrupted()) {
             try {
-                // logger.debug("{} rs485 queue length {}", config.hostname, sendRs485Queue.size());
                 MegaDRs485Handler pooler = sendRs485Queue.take();
                 pooler.updateData();
             } catch (InterruptedException e) {
@@ -277,7 +355,6 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
         logger.debug("Starting refresh thread");
         while (!Thread.currentThread().isInterrupted()) {
             try {
-                // logger.trace("queue length {}", sendQueue.size());
                 MegaDPooler pooler = sendQueue.take();
                 if (pooler.megaDPortsHandler != null) {
                     MegaDPortsHandler megaDPortsHandler = pooler.megaDPortsHandler;
@@ -336,9 +413,12 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
                                 }
                             }
                         } else if (portType.equals(MegaDTypesEnum.IN)) {
-                            String response = httpHelper
-                                    .request(megaUrl("pt=" + megaDPortsHandler.configuration.port + "&cmd=get"))
-                                    .getResponseResult();
+                            String response = snapshotStatus(megaDPortsHandler.configuration.port);
+                            if (response.isEmpty()) {
+                                response = httpHelper
+                                        .request(megaUrl("pt=" + megaDPortsHandler.configuration.port + "&cmd=get"))
+                                        .getResponseResult();
+                            }
                             if (response.contains("/")) {
                                 String[] values = response.split("/");
                                 if (values[0].contains("ON") || values[0].contains("OFF")) {
@@ -356,9 +436,12 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
                                 }
                             }
                         } else if (portType.equals(MegaDTypesEnum.OUT)) {
-                            String response = httpHelper
-                                    .request(megaUrl("pt=" + megaDPortsHandler.configuration.port + "&cmd=get"))
-                                    .getResponseResult();
+                            String response = snapshotStatus(megaDPortsHandler.configuration.port);
+                            if (response.isEmpty()) {
+                                response = httpHelper
+                                        .request(megaUrl("pt=" + megaDPortsHandler.configuration.port + "&cmd=get"))
+                                        .getResponseResult();
+                            }
                             if (response.contains("/")) {
                                 String[] values = response.split("/");
                                 if (values[0].contains("ON") || values[0].contains("OFF")) {
@@ -376,9 +459,12 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
                                 }
                             }
                         } else if (portType.equals(MegaDTypesEnum.ADC)) {
-                            String response = httpHelper
-                                    .request(megaUrl("pt=" + megaDPortsHandler.configuration.port + "&cmd=get"))
-                                    .getResponseResult();
+                            String response = snapshotStatus(megaDPortsHandler.configuration.port);
+                            if (response.isEmpty()) {
+                                response = httpHelper
+                                        .request(megaUrl("pt=" + megaDPortsHandler.configuration.port + "&cmd=get"))
+                                        .getResponseResult();
+                            }
                             megaDPortsHandler.updateChannel(MegaDBindingConstants.CHANNEL_ADC, response);
                         } else if (portType.equals(MegaDTypesEnum.I2C)) {
                             MegaDExtendersEnum megaDExtendersEnum = megaDPortsHandler.port.getExtenders();
@@ -475,14 +561,12 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
                 }
                 if (pooler.megaDDeviceHandler != null) {
                     if (config.ping) {
-                        int response = httpHelper.request(megaUrl("tget=1")).getResponseCode();
-                        if (response == 200) {
-                            if (!thing.getStatus().equals(ThingStatus.ONLINE)) {
-                                updateStatus(ThingStatus.ONLINE);
-                            }
+                        // "cmd=all" doubles as the liveness check: a 200 answer proves the web
+                        // interface is up and feeds the snapshot reused by port refreshes
+                        if (getAllPortsStatus() != null) {
+                            reportPollSuccess();
                         } else {
-                            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR,
-                                    "Device not responding on ping");
+                            reportPollFailure();
                         }
                     }
                     long now = System.currentTimeMillis();
@@ -509,7 +593,6 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
                         lastPropertiesRefresh = now;
                     }
                 }
-                // httpHelper.request(url);
             } catch (InterruptedException e) {
                 logger.debug("Refresh thread interrupted, stopping");
                 Thread.currentThread().interrupt(); // восстановить флаг
@@ -762,7 +845,6 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
                                     }
                                     int fullCells = intByte.length / block;
                                     int restBytes = intByte.length % block;
-                                    // logger.debug("FullCells {} and rest is {}", fullCells, restBytes);
                                     byte[][] fwPacket = new byte[fullCells + 1][];
                                     int x = 0;
                                     for (int i = 0; i < fullCells; i++) {
@@ -794,7 +876,6 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
                                             bufPack[cell] = fwPacket[i][j];
                                             cell++;
                                         }
-                                        logger.trace("Sending packet {} is {}", i, bufPack);
                                         float progress = (float) i / fullCells;
                                         logger.debug("Writing firmware ... {}%", (int) (progress * 100));
                                         if (progressChannel != null) {
