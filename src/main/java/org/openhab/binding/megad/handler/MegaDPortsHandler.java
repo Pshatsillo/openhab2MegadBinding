@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
@@ -91,6 +92,10 @@ public class MegaDPortsHandler extends BaseThingHandler {
     private static final double PCA9685_TO_PERCENT = 40.95;
 
     private int dimmervalue = 255;
+    // issue #32 (1,2,3): last commanded PWM value per channel (12-bit). Used for ON
+    // so it restores the channel's own value and defaults to full scale instead of
+    // the 8-bit default of 255 used by the native dimmer channel.
+    private final Map<String, Integer> pca9685LastValues = new ConcurrentHashMap<>();
 
     private final ItemChannelLinkRegistry link;
     private final Logger logger = LoggerFactory.getLogger(MegaDPortsHandler.class);
@@ -359,7 +364,7 @@ public class MegaDPortsHandler extends BaseThingHandler {
                         BigDecimal thingPort = (BigDecimal) thing.getConfiguration().get("port");
                         String cmd = "";
                         if (command.equals(OnOffType.ON)) {
-                            cmd = String.valueOf(dimmervalue);
+                            cmd = String.valueOf(pca9685LastValues.getOrDefault(channelUID.getId(), PCA9685_MAX));
                         } else if (command.equals(OnOffType.OFF)) {
                             cmd = "0";
                         } else if ((!command.toString().equals("REFRESH")) && (!command.toString().equals("ADDED"))) {
@@ -369,31 +374,34 @@ public class MegaDPortsHandler extends BaseThingHandler {
                                         .getConfiguration().get("type").toString();
                                 if ("PWM".equals(channelType)) {
                                     cmd = command.toString();
+                                    try {
+                                        int rawValue = Integer.parseInt(command.toString().split("[.]")[0]);
+                                        if (rawValue > 0) {
+                                            pca9685LastValues.put(channelUID.getId(), rawValue);
+                                        }
+                                    } catch (NumberFormatException e) {
+                                    }
                                 } else if ("DIMMER".equals(channelType)) {
                                     try {
                                         String extPortNum = channelUID.getId().split("_")[1];
                                         MegaDHardware.ExtPort extPort = port.getExtPorts()
                                                 .get(Integer.parseInt(extPortNum));
                                         int resultInt = 0;
-                                        if (extPort != null) {
-                                            String minValString = extPort.getEmin();
-                                            int uivalue = Integer.parseInt(command.toString().split("[.]")[0]);
-                                            if (uivalue != 0) {
-                                                int minval = ((minValString.isEmpty()) ? 0
-                                                        : Integer.parseInt(minValString));
-                                                double getDiff = (PCA9685_MAX - minval) / 100.0;
-                                                int corrVal = (int) Math.round(uivalue * getDiff);
-                                                resultInt = corrVal + minval;
+                                        int uivalue = Integer.parseInt(command.toString().split("[.]")[0]);
+                                        if (uivalue != 0) {
+                                            // extPort is only needed for the "Min" scaling value; when it is
+                                            // missing (e.g. extPorts list lost after controller restart) the
+                                            // scaling must still be calculated with minval=0 instead of
+                                            // silently sending "0" to the controller (issue #32, point 5)
+                                            String minValString = (extPort != null) ? extPort.getEmin() : "";
+                                            int minval = ((minValString == null || minValString.isEmpty()) ? 0
+                                                    : Integer.parseInt(minValString));
+                                            double getDiff = (PCA9685_MAX - minval) / 100.0;
+                                            int corrVal = (int) Math.round(uivalue * getDiff);
+                                            resultInt = corrVal + minval;
 
-                                                if (uivalue == 1) {
-                                                    if (minval != 0) {
-                                                        resultInt = minval;
-                                                    } else {
-                                                        resultInt = uivalue;
-                                                    }
-                                                } else if (resultInt != 0) {
-                                                    dimmervalue = resultInt;
-                                                }
+                                            if (resultInt != 0) {
+                                                pca9685LastValues.put(channelUID.getId(), resultInt);
                                             }
                                         }
                                         cmd = String.valueOf(resultInt);
