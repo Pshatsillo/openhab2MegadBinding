@@ -64,9 +64,13 @@ public class MegaDHttpHelpers {
                         logger.error("Megad request resulted in HTTP {} with message: {}", response.getStatus(),
                                 response.getReason());
                     }
-                } catch (InterruptedException | TimeoutException | ExecutionException e) {
+                } catch (InterruptedException e) {
+                    logger.debug("Request to {} interrupted", urlString);
+                    Thread.currentThread().interrupt();
+                } catch (TimeoutException | ExecutionException e) {
                     logger.error("Request to {} failed: {}", urlString, e.getLocalizedMessage());
                 }
+
             }
         }
         return megaDHTTPResponse;
