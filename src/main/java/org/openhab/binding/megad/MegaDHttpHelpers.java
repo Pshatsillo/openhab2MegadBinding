@@ -24,9 +24,9 @@ import java.util.concurrent.TimeoutException;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
+import org.eclipse.jetty.client.ContentResponse;
 import org.eclipse.jetty.client.HttpClient;
-import org.eclipse.jetty.client.api.ContentResponse;
-import org.eclipse.jetty.client.api.Request;
+import org.eclipse.jetty.client.Request;
 import org.eclipse.jetty.http.HttpMethod;
 import org.eclipse.jetty.http.HttpStatus;
 import org.slf4j.Logger;
@@ -52,8 +52,8 @@ public class MegaDHttpHelpers {
             HttpClient httpClient = this.httpClient;
             if (httpClient != null) {
                 Request request = httpClient.newRequest(urlString).method(HttpMethod.GET)
-                        .timeout(timeout, TimeUnit.MILLISECONDS).header("User-Agent",
-                                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36");
+                        .timeout(timeout, TimeUnit.MILLISECONDS).headers(h -> h.add("User-Agent",
+                                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36"));
                 try {
                     ContentResponse response = request.send();
                     if (response.getStatus() == HttpStatus.OK_200) {
