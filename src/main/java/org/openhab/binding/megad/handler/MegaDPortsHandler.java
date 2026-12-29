@@ -835,7 +835,12 @@ public class MegaDPortsHandler extends BaseThingHandler {
                     String[] splittedSensors = response.substring(dStartIndex).split("<br>", -1);
                     for (String sensor : splittedSensors) {
                         if (!sensor.isEmpty()) {
-                            sensor = sensor.substring(0, sensor.indexOf("-")).strip();
+                            int dashIndex = sensor.indexOf("-");
+                            if (dashIndex < 0) {
+                                logger.debug("I2C scan entry '{}' has no '-' separator, skipping", sensor);
+                                continue;
+                            }
+                            sensor = sensor.substring(0, dashIndex).strip();
                             if (Objects.requireNonNull(bridgeDeviceHandler.megaDHardware.getPort(configuration.port))
                                     .getExtenders() == MegaDExtendersEnum.NC) {
                                 String finalSensor = sensor;
