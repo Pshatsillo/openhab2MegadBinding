@@ -19,16 +19,16 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
-import javax.ws.rs.core.MediaType;
-
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.megad.handler.MegaDDeviceHandler;
 import org.openhab.binding.megad.handler.MegaDPortsHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.ws.rs.core.MediaType;
 
 /**
  * HTTP callback service for Megad
@@ -53,6 +53,7 @@ public class MegaDHTTPCallback extends HttpServlet {
     private static final String PARAM_ST = "st";
 
     @Override
+    @NonNullByDefault({})
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) {
         String remoteAddr = req.getRemoteAddr();
         String query = req.getQueryString();
