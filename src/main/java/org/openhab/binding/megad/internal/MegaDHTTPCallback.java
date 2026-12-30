@@ -20,8 +20,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.Collectors;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
-import org.openhab.binding.megad.handler.MegaDDeviceHandler;
-import org.openhab.binding.megad.handler.MegaDPortsHandler;
+import org.openhab.binding.megad.internal.handler.MegaDDeviceHandler;
+import org.openhab.binding.megad.internal.handler.MegaDPortsHandler;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

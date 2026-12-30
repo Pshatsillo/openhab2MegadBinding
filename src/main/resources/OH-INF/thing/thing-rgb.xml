@@ -7,30 +7,30 @@
 		<supported-bridge-type-refs>
 			<bridge-type-ref id="device"/>
 		</supported-bridge-type-refs>
-		<label>MegaD RGB Thing</label>
-		<description>Binding for standard Megad features</description>
+		<label>MegaD RGB Controller</label>
+		<description>RGB output controlled through three MegaD ports.</description>
 		<channels>
 			<channel id="rgbcolor" typeId="rgbcolor"/>
 		</channels>
 		<config-description>
 			<parameter name="red" type="text" required="true">
-				<label>Red color port</label>
-				<description>Port number red channel.</description>
+				<label>Red port</label>
+				<description>Port controlling the red channel, for example 5 or 1e2 for an extender port.</description>
 				<default>0</default>
 			</parameter>
 			<parameter name="green" type="text" required="true">
-				<label>Green color port</label>
-				<description>Port number green channel.</description>
+				<label>Green port</label>
+				<description>Port controlling the green channel, for example 6 or 1e3 for an extender port.</description>
 				<default>0</default>
 			</parameter>
 			<parameter name="blue" type="text" required="true">
-				<label>Blue color port</label>
-				<description>Port number blue channel.</description>
+				<label>Blue port</label>
+				<description>Port controlling the blue channel, for example 7 or 1e4 for an extender port.</description>
 				<default>0</default>
 			</parameter>
-			<parameter name="refresh" type="integer" required="true">
-				<label>refresh</label>
-				<description>refresh interval channel</description>
+			<parameter name="refresh" type="integer" required="true" min="0">
+				<label>Refresh interval</label>
+				<description>Refresh interval in seconds; 0 disables polling</description>
 				<default>30</default>
 			</parameter>
 		</config-description>

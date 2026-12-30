@@ -135,8 +135,8 @@
 	</channel-type>
 	<channel-type id="tget">
 		<item-type>Number:Temperature</item-type>
-		<label>Megad temp</label>
-		<description>Temperature of MegaDevice</description>
+		<label>MegaD temperature</label>
+		<description>Internal temperature of the MegaD controller</description>
 		<state readOnly="true" pattern="%.1f %unit%"/>
 	</channel-type>
 	<channel-type id="contact">
@@ -148,20 +148,20 @@
 	</channel-type>
 	<channel-type id="i2cdisplay">
 		<item-type>String</item-type>
-		<label>i2cdisplay</label>
-		<description>i2cdisplay </description>
+		<label>I2C display</label>
+		<description>Data displayed on an I2C display</description>
 		<state readOnly="true" pattern="%s"/>
 	</channel-type>
 	<channel-type id="smsphone">
 		<item-type>String</item-type>
-		<label>sms_phone</label>
-		<description>sms_phone</description>
+		<label>SMS phone number</label>
+		<description>Phone number used for SMS notifications</description>
 		<state readOnly="true"/>
 	</channel-type>
 	<channel-type id="smstext">
 		<item-type>String</item-type>
-		<label>sms_text</label>
-		<description>sms_text</description>
+		<label>SMS text</label>
+		<description>Text of an SMS notification</description>
 		<state readOnly="true"/>
 	</channel-type>
 
@@ -260,7 +260,7 @@
 	<channel-type id="phaseangle">
 		<item-type>Number</item-type>
 		<label>Phase angle</label>
-		<description>frequency</description>
+		<description>Phase angle</description>
 		<state readOnly="true" pattern="%.2f"/>
 	</channel-type>
 	<channel-type id="frequency">
@@ -272,7 +272,7 @@
 	<channel-type id="importactnrg">
 		<item-type>Number:Energy</item-type>
 		<label>Import active energy</label>
-		<description>importactive energy</description>
+		<description>Imported active energy</description>
 		<state readOnly="true" pattern="%.2f"/>
 	</channel-type>
 	<channel-type id="exportactnrg">
@@ -290,7 +290,7 @@
 	<channel-type id="exportreactnrg">
 		<item-type>Number</item-type>
 		<label>Export reactive energy</label>
-		<description>export active energy</description>
+		<description>Exported reactive energy</description>
 		<state readOnly="true" pattern="%.2f"/>
 	</channel-type>
 	<channel-type id="reactnrg">
@@ -396,8 +396,8 @@
 	</channel-type>
 	<channel-type id="mideatemperature">
 		<item-type>Number</item-type>
-		<label>temperature</label>
-		<description>temperature</description>
+		<label>Midea temperature</label>
+		<description>Temperature reported by a Midea device</description>
 		<state pattern="%d"/>
 	</channel-type>
 	<channel-type id="windangle">
@@ -451,8 +451,8 @@
 
 	<channel-type id="smooth_time" advanced="true">
 		<item-type>Number</item-type>
-		<label>Smooth</label>
-		<description>smooth</description>
+		<label>Smoothing time</label>
+		<description>Smoothing interval for sensor values</description>
 		<state pattern="%d"/>
 	</channel-type>
 
@@ -486,8 +486,8 @@
 	</channel-type>
 	<channel-type id="readconf">
 		<item-type>Switch</item-type>
-		<label>Read configuration from mega</label>
-		<description>Writes configuration to mega</description>
+		<label>Read configuration from MegaD</label>
+		<description>Triggers reading the configuration from the MegaD controller</description>
 	</channel-type>
 
 

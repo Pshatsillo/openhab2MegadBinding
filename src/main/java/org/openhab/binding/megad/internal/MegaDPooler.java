@@ -14,9 +14,9 @@ package org.openhab.binding.megad.internal;
 
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
-import org.openhab.binding.megad.handler.MegaDDeviceHandler;
-import org.openhab.binding.megad.handler.MegaDPortsHandler;
-import org.openhab.binding.megad.handler.MegaDRs485Handler;
+import org.openhab.binding.megad.internal.handler.MegaDDeviceHandler;
+import org.openhab.binding.megad.internal.handler.MegaDPortsHandler;
+import org.openhab.binding.megad.internal.handler.MegaDRs485Handler;
 
 /**
  * The {@link MegaDPooler} is responsible for ports pooling

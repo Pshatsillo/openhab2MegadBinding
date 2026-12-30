@@ -5,7 +5,7 @@
 
 	<type>binding</type>
 	<name>MegaD Binding</name>
-	<description>This is the binding for MegaDevice.</description>
+	<description>Integrates MegaD controllers and expansion boards with openHAB.</description>
 	<connection>local</connection>
 
 </addon:addon>

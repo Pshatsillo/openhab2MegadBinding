@@ -7,17 +7,17 @@
 		<supported-bridge-type-refs>
 			<bridge-type-ref id="device"/>
 		</supported-bridge-type-refs>
-		<label>MegaD Standard Thing</label>
-		<description>Binding for standard Megad features</description>
+		<label>MegaD Port</label>
+		<description>Ports, inputs, outputs, sensors, and functions of a MegaD controller.</description>
 		<config-description>
 			<parameter name="port" type="integer" required="true">
-				<label>port</label>
+				<label>Port</label>
 				<description>Port number to access the device channel.</description>
 				<default>0</default>
 			</parameter>
-			<parameter name="refresh" type="integer" required="true">
-				<label>refresh</label>
-				<description>refresh interval channel</description>
+			<parameter name="refresh" type="integer" required="true" min="0">
+				<label>Refresh interval</label>
+				<description>Refresh interval in seconds; 0 disables polling</description>
 				<default>30</default>
 			</parameter>
 		</config-description>

@@ -13,6 +13,19 @@
   <artifactId>org.openhab.binding.megad</artifactId>
 
   <name>openHAB Add-ons :: Bundles :: MegaD Binding</name>
-  <description>Binding for MegaD devices</description>
+  <description>Integrates MegaD controllers and expansion boards with openHAB.</description>
+  <url>https://github.com/Pshatsillo/openhab2MegadBinding</url>
+
+  <scm>
+    <connection>scm:git:https://github.com/Pshatsillo/openhab2MegadBinding.git</connection>
+    <developerConnection>scm:git:https://github.com/Pshatsillo/openhab2MegadBinding.git</developerConnection>
+    <tag>HEAD</tag>
+    <url>https://github.com/Pshatsillo/openhab2MegadBinding</url>
+  </scm>
+
+  <issueManagement>
+    <system>GitHub Issues</system>
+    <url>https://github.com/Pshatsillo/openhab2MegadBinding/issues</url>
+  </issueManagement>
 
 </project>
