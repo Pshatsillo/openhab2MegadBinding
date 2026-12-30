@@ -153,9 +153,9 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
         megaDHardware = new MegaDHardware(Objects.requireNonNull(config).hostname, config.password, httpHelper);
         MegaDHTTPResponse response = httpHelper.request(megaUrl("tget=1"));
         if (response.getResponseCode() >= 400) {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Wrong password");
+            updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "Wrong password");
         } else if (response.getResponseCode() == 200) {
-            updateStatus(ThingStatus.UNKNOWN, ThingStatusDetail.CONFIGURATION_PENDING);
+            updateStatus(ThingStatus.UNKNOWN, "Configuration pending");
             fillProperties();
             if (config.setup) {
                 String ip = config.hostname.substring(0, config.hostname.lastIndexOf("."));
@@ -324,7 +324,7 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
         int failures = consecutivePollFailures.incrementAndGet();
         logger.debug("Device {} did not answer poll {} of {}", config.hostname, failures, getFailLimit());
         if (failures >= getFailLimit() && thing.getStatus().equals(ThingStatus.ONLINE)) {
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.COMMUNICATION_ERROR,
+            updateStatus(ThingStatusDetail.COMMUNICATION_ERROR,
                     "Device not responding to " + failures + " consecutive polls");
         }
     }
@@ -618,7 +618,7 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
                 }
             }
             statusChannel = thing.getChannel(MegaDBindingConstants.CHANNEL_STATUS);
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.FIRMWARE_UPDATING);
+            updateStatus(ThingStatusDetail.FIRMWARE_UPDATING);
             final Channel statusChannel = this.statusChannel;
             try {
                 broadcastAddress = InetAddress

@@ -521,7 +521,7 @@ public class MegaDPortsHandler extends BaseThingHandler {
 
             MegaDHardware.Port mega = bridgeDeviceHandler.megaDHardware.getPortStatus(configuration.port, httpHelper);
             if (mega == null) {
-                updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Port not found");
+                updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "Port not found");
                 return;
             }
 
@@ -926,7 +926,7 @@ public class MegaDPortsHandler extends BaseThingHandler {
         final MegaDDeviceHandler bridgeDeviceHandler = this.bridgeDeviceHandler;
         logger.debug("initializing thing {}", thing.getUID());
         if (bridgeDeviceHandler == null) {
-            updateStatus(ThingStatus.UNINITIALIZED, ThingStatusDetail.BRIDGE_UNINITIALIZED, "Bridge is not defined");
+            updateStatus(ThingStatusDetail.BRIDGE_UNINITIALIZED, "Bridge is not defined");
             return;
         }
         httpHelper.setDefaultTimeout(bridgeDeviceHandler.config.timeout);
@@ -935,7 +935,7 @@ public class MegaDPortsHandler extends BaseThingHandler {
             logger.debug("Bridge {} is {}, thing {} will stay OFFLINE", bridgeDeviceHandler.getThing().getUID(),
                     bridgeDeviceHandler.getThing().getStatus(), thing.getUID());
 
-            updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE, "Bridge is offline");
+            updateStatus(ThingStatusDetail.BRIDGE_OFFLINE, "Bridge is offline");
             startBridgeWatchdog();
             return;
         }
@@ -961,8 +961,7 @@ public class MegaDPortsHandler extends BaseThingHandler {
                         logger.debug("Thing {} already ONLINE, skipping reinitialization", thing.getUID());
                     }
                 } else {
-                    updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_UNINITIALIZED,
-                            "Bridge handler is not available");
+                    updateStatus(ThingStatusDetail.BRIDGE_UNINITIALIZED, "Bridge handler is not available");
                 }
                 break;
 
@@ -970,7 +969,7 @@ public class MegaDPortsHandler extends BaseThingHandler {
             case UNKNOWN:
                 logger.debug("Bridge is offline for {}", thing.getUID());
                 freeRefreshJob();
-                updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE, "Bridge is offline");
+                updateStatus(ThingStatusDetail.BRIDGE_OFFLINE, "Bridge is offline");
                 startBridgeWatchdog();
                 break;
             default:
@@ -1360,16 +1359,6 @@ public class MegaDPortsHandler extends BaseThingHandler {
         }
     }
 
-    @Override
-    public void updateStatus(ThingStatus status) {
-        super.updateStatus(status);
-    }
-
-    @Override
-    protected void updateStatus(ThingStatus status, ThingStatusDetail statusDetail, @Nullable String description) {
-        super.updateStatus(status, statusDetail, description);
-    }
-
     private synchronized @Nullable MegaDDeviceHandler getBridgeHandler() {
         Bridge bridge = getBridge();
         if (bridge == null) {
@@ -1449,7 +1438,7 @@ public class MegaDPortsHandler extends BaseThingHandler {
             if (bridgeHandler == null) {
                 elapsed[0]++;
                 if (elapsed[0] >= BRIDGE_WATCHDOG_TIMEOUT_SEC) {
-                    updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_UNINITIALIZED,
+                    updateStatus(ThingStatusDetail.BRIDGE_UNINITIALIZED,
                             "Bridge is not available for " + BRIDGE_WATCHDOG_TIMEOUT_SEC + " seconds");
                     cancelBridgeWatchdog();
                 }
@@ -1466,7 +1455,7 @@ public class MegaDPortsHandler extends BaseThingHandler {
             logger.trace("Bridge still offline for {} sec, thing={}", elapsed[0], thing.getUID());
 
             if (elapsed[0] >= BRIDGE_WATCHDOG_TIMEOUT_SEC) {
-                updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.BRIDGE_OFFLINE,
+                updateStatus(ThingStatusDetail.BRIDGE_OFFLINE,
                         "Bridge is offline for " + BRIDGE_WATCHDOG_TIMEOUT_SEC + " seconds");
                 cancelBridgeWatchdog();
             }

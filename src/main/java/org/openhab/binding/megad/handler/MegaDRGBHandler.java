@@ -86,8 +86,7 @@ public class MegaDRGBHandler extends BaseThingHandler {
                 }
                 if (reconnect == 10) {
                     logger.error("Bridge is offline during 10 seconds");
-                    updateStatus(ThingStatus.UNKNOWN, ThingStatusDetail.BRIDGE_UNINITIALIZED,
-                            "Bridge is offline during 10 seconds");
+                    updateStatus(ThingStatusDetail.BRIDGE_UNINITIALIZED, "Bridge is offline during 10 seconds");
                     break;
                 }
                 reconnect++;
@@ -194,7 +193,7 @@ public class MegaDRGBHandler extends BaseThingHandler {
                     }
                     updateStatus(ThingStatus.ONLINE);
                 } else {
-                    updateStatus(ThingStatus.OFFLINE, ThingStatusDetail.CONFIGURATION_ERROR, "Cannot define RGB ports");
+                    updateStatus(ThingStatusDetail.CONFIGURATION_ERROR, "Cannot define RGB ports");
                 }
             }
         }
