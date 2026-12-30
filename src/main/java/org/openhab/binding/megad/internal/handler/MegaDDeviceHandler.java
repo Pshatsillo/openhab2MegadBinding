@@ -340,7 +340,7 @@ public class MegaDDeviceHandler extends BaseBridgeHandler {
                 MegaDRs485Handler pooler = sendRs485Queue.take();
                 pooler.updateData();
             } catch (InterruptedException e) {
-                logger.error("Refresh rs485 thread interrupted");
+                logger.debug("Refresh rs485 thread interrupted, stopping");
                 Thread.currentThread().interrupt();
                 break;
             }
