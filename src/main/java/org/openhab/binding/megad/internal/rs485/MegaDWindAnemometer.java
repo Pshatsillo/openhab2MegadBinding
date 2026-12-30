@@ -19,6 +19,7 @@ import java.util.Objects;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.megad.internal.MegaDBindingConstants;
 import org.openhab.binding.megad.internal.MegaDHttpHelpers;
+import org.openhab.binding.megad.internal.MegaDTranslator;
 import org.openhab.binding.megad.internal.handler.MegaDDeviceHandler;
 import org.openhab.core.io.net.http.HttpClientFactory;
 import org.openhab.core.thing.Channel;
@@ -37,10 +38,13 @@ public class MegaDWindAnemometer implements MegaDRS485Interface {
     String address;
     MegaDDeviceHandler bridgeHandler;
     private final MegaDHttpHelpers httpHelper = new MegaDHttpHelpers();
+    private final MegaDTranslator translator;
 
-    public MegaDWindAnemometer(MegaDDeviceHandler bridgeHandler, String address, HttpClientFactory httpClientFactory) {
+    public MegaDWindAnemometer(MegaDDeviceHandler bridgeHandler, String address, HttpClientFactory httpClientFactory,
+            MegaDTranslator translator) {
         this.address = address;
         this.bridgeHandler = bridgeHandler;
+        this.translator = translator;
         httpHelper.setHttpClient(httpClientFactory.getCommonHttpClient());
     }
 
@@ -74,7 +78,8 @@ public class MegaDWindAnemometer implements MegaDRS485Interface {
         ChannelUID windSpeedUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_WINDSPED);
         Channel windSpeed = ChannelBuilder.create(windSpeedUID)
                 .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID, MegaDBindingConstants.CHANNEL_WINDSPED))
-                .withLabel("Wind speed").withAcceptedItemType("Number").build();
+                .withLabel(translator.get("channel-type.megad.windspeed.label", "Wind speed"))
+                .withAcceptedItemType("Number").build();
         channelList.add(windSpeed);
         return channelList;
     }

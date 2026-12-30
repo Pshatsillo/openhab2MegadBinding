@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.megad.internal.MegaDBindingConstants;
+import org.openhab.binding.megad.internal.MegaDTranslator;
 import org.openhab.binding.megad.internal.rs485.MegaDDDs238;
 import org.openhab.binding.megad.internal.rs485.MegaDGLTHTempHum;
 import org.openhab.binding.megad.internal.rs485.MegaDMideaProtocol;
@@ -28,6 +29,8 @@ import org.openhab.binding.megad.internal.rs485.MegaDSdm120;
 import org.openhab.binding.megad.internal.rs485.MegaDWBMAP6S;
 import org.openhab.binding.megad.internal.rs485.MegaDWindAnemometer;
 import org.openhab.binding.megad.internal.rs485.MegaDWindDir;
+import org.openhab.core.i18n.LocaleProvider;
+import org.openhab.core.i18n.TranslationProvider;
 import org.openhab.core.io.net.http.HttpClientFactory;
 import org.openhab.core.library.types.DecimalType;
 import org.openhab.core.library.types.StringType;
@@ -54,6 +57,7 @@ public class MegaDRs485Handler extends BaseThingHandler {
 
     private final Logger logger = LoggerFactory.getLogger(MegaDRs485Handler.class);
     private final HttpClientFactory httpClient;
+    private final MegaDTranslator translator;
     private @Nullable ScheduledFuture<?> refreshPollingJob;
     @Nullable
     MegaDDeviceHandler bridgeDeviceHandler;
@@ -64,10 +68,12 @@ public class MegaDRs485Handler extends BaseThingHandler {
     MegaDModbusPowermeterInterface modbus;
     int powerLines;
 
-    public MegaDRs485Handler(Thing thing, HttpClientFactory httpClientFactory) {
+    public MegaDRs485Handler(Thing thing, HttpClientFactory httpClientFactory, TranslationProvider translationProvider,
+            LocaleProvider localeProvider) {
         super(thing);
         bridgeDeviceHandler = null;
         this.httpClient = httpClientFactory;
+        this.translator = new MegaDTranslator(MegaDRs485Handler.class, translationProvider, localeProvider);
     }
 
     @Override
@@ -153,7 +159,7 @@ public class MegaDRs485Handler extends BaseThingHandler {
         if (getThing().getConfiguration().get("type").toString().equals("winddir")) {
             final MegaDDeviceHandler bridgeHandler = getBridgeHandler();
             if (bridgeHandler != null) {
-                rsi = new MegaDWindDir(bridgeHandler, address, httpClient);
+                rsi = new MegaDWindDir(bridgeHandler, address, httpClient, translator);
                 ThingBuilder thingBuilder = editThing();
                 final MegaDWindDir megaDWindDir = (MegaDWindDir) rsi;
                 if (megaDWindDir != null) {
@@ -165,7 +171,7 @@ public class MegaDRs485Handler extends BaseThingHandler {
         if (getThing().getConfiguration().get("type").toString().equals("windanemometer")) {
             final MegaDDeviceHandler bridgeHandler = getBridgeHandler();
             if (bridgeHandler != null) {
-                rsi = new MegaDWindAnemometer(bridgeHandler, address, httpClient);
+                rsi = new MegaDWindAnemometer(bridgeHandler, address, httpClient, translator);
                 ThingBuilder thingBuilder = editThing();
                 final MegaDWindAnemometer megaDWindAnemometer = (MegaDWindAnemometer) rsi;
                 if (megaDWindAnemometer != null) {
@@ -177,7 +183,7 @@ public class MegaDRs485Handler extends BaseThingHandler {
         if (getThing().getConfiguration().get("type").toString().equals("glthtemphum")) {
             final MegaDDeviceHandler bridgeHandler = getBridgeHandler();
             if (bridgeHandler != null) {
-                rsi = new MegaDGLTHTempHum(bridgeHandler, address, httpClient);
+                rsi = new MegaDGLTHTempHum(bridgeHandler, address, httpClient, translator);
                 ThingBuilder thingBuilder = editThing();
                 final MegaDGLTHTempHum megaDGLTHTempHum = (MegaDGLTHTempHum) rsi;
                 if (megaDGLTHTempHum != null) {

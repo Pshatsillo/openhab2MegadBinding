@@ -19,6 +19,7 @@ import java.util.Objects;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.megad.internal.MegaDBindingConstants;
 import org.openhab.binding.megad.internal.MegaDHttpHelpers;
+import org.openhab.binding.megad.internal.MegaDTranslator;
 import org.openhab.binding.megad.internal.handler.MegaDDeviceHandler;
 import org.openhab.core.io.net.http.HttpClientFactory;
 import org.openhab.core.thing.Channel;
@@ -37,10 +38,13 @@ public class MegaDWindDir implements MegaDRS485Interface {
     String address;
     MegaDDeviceHandler bridgeHandler;
     private final MegaDHttpHelpers httpHelper = new MegaDHttpHelpers();
+    private final MegaDTranslator translator;
 
-    public MegaDWindDir(MegaDDeviceHandler bridgeHandler, String address, HttpClientFactory httpClientFactory) {
+    public MegaDWindDir(MegaDDeviceHandler bridgeHandler, String address, HttpClientFactory httpClientFactory,
+            MegaDTranslator translator) {
         this.address = address;
         this.bridgeHandler = bridgeHandler;
+        this.translator = translator;
         httpHelper.setHttpClient(httpClientFactory.getCommonHttpClient());
     }
 
@@ -74,12 +78,14 @@ public class MegaDWindDir implements MegaDRS485Interface {
         ChannelUID windAngleUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_WINDANGLE);
         Channel windAngle = ChannelBuilder.create(windAngleUID)
                 .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID, MegaDBindingConstants.CHANNEL_WINDANGLE))
-                .withLabel("Wind direction").withAcceptedItemType("Number:Angle").build();
+                .withLabel(translator.get("channel-type.megad.windangle.label", "Wind Angle"))
+                .withAcceptedItemType("Number:Angle").build();
         ChannelUID windSegmentUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_WINDSEGMENT);
         Channel windSegment = ChannelBuilder.create(windSegmentUID)
                 .withType(
                         new ChannelTypeUID(MegaDBindingConstants.BINDING_ID, MegaDBindingConstants.CHANNEL_WINDSEGMENT))
-                .withLabel("Wind direction segment").withAcceptedItemType("Number").build();
+                .withLabel(translator.get("channel-type.megad.windsegment.label", "Wind Segment"))
+                .withAcceptedItemType("Number").build();
         channelList.add(windAngle);
         channelList.add(windSegment);
         return channelList;

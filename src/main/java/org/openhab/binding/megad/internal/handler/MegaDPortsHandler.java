@@ -41,6 +41,7 @@ import org.openhab.binding.megad.internal.MegaDHTTPCallback;
 import org.openhab.binding.megad.internal.MegaDHTTPResponse;
 import org.openhab.binding.megad.internal.MegaDHttpHelpers;
 import org.openhab.binding.megad.internal.MegaDPooler;
+import org.openhab.binding.megad.internal.MegaDTranslator;
 import org.openhab.binding.megad.internal.discovery.MegaDDiscoveryService;
 import org.openhab.binding.megad.internal.dto.MegaDHardware;
 import org.openhab.binding.megad.internal.dto.MegaDI2CSensors;
@@ -51,6 +52,8 @@ import org.openhab.binding.megad.internal.enums.MegaDI2CDevicesEnum;
 import org.openhab.binding.megad.internal.enums.MegaDModesEnum;
 import org.openhab.binding.megad.internal.enums.MegaDTypesEnum;
 import org.openhab.core.config.core.Configuration;
+import org.openhab.core.i18n.LocaleProvider;
+import org.openhab.core.i18n.TranslationProvider;
 import org.openhab.core.io.net.http.HttpClientFactory;
 import org.openhab.core.items.Item;
 import org.openhab.core.library.types.DecimalType;
@@ -98,6 +101,7 @@ public class MegaDPortsHandler extends BaseThingHandler {
     private final Map<String, Integer> pca9685LastValues = new ConcurrentHashMap<>();
 
     private final ItemChannelLinkRegistry link;
+    private final MegaDTranslator translator;
     private final Logger logger = LoggerFactory.getLogger(MegaDPortsHandler.class);
     private @Nullable ScheduledFuture<?> refreshPollingJob;
     private @Nullable ScheduledFuture<?> bridgeWatchdogJob;
@@ -112,9 +116,11 @@ public class MegaDPortsHandler extends BaseThingHandler {
     MegaDEventSubscriber eventSubscriber;
 
     public MegaDPortsHandler(Thing thing, ItemChannelLinkRegistry link, HttpClientFactory httpClientFactory,
-            MegaDEventSubscriber eventSubscriber) {
+            MegaDEventSubscriber eventSubscriber, TranslationProvider translationProvider,
+            LocaleProvider localeProvider) {
         super(thing);
         this.link = link;
+        this.translator = new MegaDTranslator(MegaDPortsHandler.class, translationProvider, localeProvider);
         httpHelper.setHttpClient(httpClientFactory.getCommonHttpClient());
         this.eventSubscriber = eventSubscriber;
     }
@@ -478,11 +484,21 @@ public class MegaDPortsHandler extends BaseThingHandler {
                 .findFirst();
         if (foundChannel.isPresent()) {
             Channel foundedChannel = foundChannel.get();
-            target.add(foundedChannel);
+            String candidateLabel = candidate.getLabel();
+            if (candidateLabel != null && !candidateLabel.equals(foundedChannel.getLabel())) {
+                target.add(ChannelBuilder.create(foundedChannel).withLabel(candidateLabel).build());
+            } else {
+                target.add(foundedChannel);
+            }
             existing.remove(foundedChannel);
         } else {
             target.add(candidate);
         }
+    }
+
+    private String channelLabel(String portLabel, String suffix) {
+        String prefix = portLabel.strip();
+        return prefix.isEmpty() ? suffix : prefix + " " + suffix;
     }
 
     private void sendComandOnOffToMega(int state, MegaDDeviceHandler bridgeDeviceHandler) {
@@ -539,14 +555,16 @@ public class MegaDPortsHandler extends BaseThingHandler {
                     Channel click = ChannelBuilder.create(clickUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_CLICK))
-                            .withLabel(label + " Click trigger").withKind(ChannelKind.TRIGGER)
-                            .withAcceptedItemType("String").build();
+                            .withLabel(channelLabel(label, translator.get("channel-type.megad.click.label", "Click")))
+                            .withKind(ChannelKind.TRIGGER).withAcceptedItemType("String").build();
                     channelList.add(click);
                     ChannelUID inCountUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_INCOUNT);
                     Channel inCount = ChannelBuilder.create(inCountUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_INCOUNT))
-                            .withLabel(label + " Count").withAcceptedItemType("Number").build();
+                            .withLabel(channelLabel(label,
+                                    translator.get("channel-type.megad.incount.label", "Input counter")))
+                            .withAcceptedItemType("Number").build();
                     channelList.add(inCount);
                     properties.put("Mode:", "CLICK");
                 } else if (port.getM().equals(MegaDModesEnum.P) || port.getM().equals(MegaDModesEnum.R)
@@ -558,28 +576,32 @@ public class MegaDPortsHandler extends BaseThingHandler {
                     Channel in = ChannelBuilder.create(inUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_IN))
-                            .withLabel(label + " Input").withAcceptedItemType("Switch").withConfiguration(configuration)
-                            .build();
+                            .withLabel(channelLabel(label, translator.get("channel-type.megad.in.label", "Input")))
+                            .withAcceptedItemType("Switch").withConfiguration(configuration).build();
                     mergeOrAddChannel(existingChannelList, channelList, in);
                     ChannelUID lpUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_LONGPRESS);
                     Channel lp = ChannelBuilder.create(lpUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_LONGPRESS))
-                            .withLabel(label + " Long press Trigger").withKind(ChannelKind.TRIGGER)
-                            .withAcceptedItemType("String").build();
+                            .withLabel(channelLabel(label,
+                                    translator.get("channel-type.megad.longpress.label", "Long press trigger")))
+                            .withKind(ChannelKind.TRIGGER).withAcceptedItemType("String").build();
                     mergeOrAddChannel(existingChannelList, channelList, lp);
                     ChannelUID inCountUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_INCOUNT);
                     Channel inCount = ChannelBuilder.create(inCountUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_INCOUNT))
-                            .withLabel(label + " Counter").withAcceptedItemType("Number").build();
+                            .withLabel(channelLabel(label,
+                                    translator.get("channel-type.megad.incount.label", "Input counter")))
+                            .withAcceptedItemType("Number").build();
                     mergeOrAddChannel(existingChannelList, channelList, inCount);
                     ChannelUID inContactUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_CONTACT);
                     Channel inContact = ChannelBuilder.create(inContactUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_CONTACT))
-                            .withLabel(label + " Contact").withAcceptedItemType("Contact")
-                            .withConfiguration(configuration).build();
+                            .withLabel(channelLabel(label,
+                                    translator.get("channel-type.megad.contact.label", "Closed OR Open")))
+                            .withAcceptedItemType("Contact").withConfiguration(configuration).build();
                     mergeOrAddChannel(existingChannelList, channelList, inContact);
                     channelList.addAll(existingChannelList);
                     properties.put("Mode:", "P, R, P&R (checkbox enabled)");
@@ -605,8 +627,8 @@ public class MegaDPortsHandler extends BaseThingHandler {
                     Channel out = ChannelBuilder.create(outUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_OUT))
-                            .withLabel(label + " Output").withAcceptedItemType("Switch")
-                            .withConfiguration(configuration).build();
+                            .withLabel(channelLabel(label, translator.get("channel-type.megad.out.label", "Output")))
+                            .withAcceptedItemType("Switch").withConfiguration(configuration).build();
                     mergeOrAddChannel(existingChannelList, channelList, out);
                     channelList.addAll(existingChannelList);
                 } else if (port.getM().equals(MegaDModesEnum.PWM)) {
@@ -614,26 +636,32 @@ public class MegaDPortsHandler extends BaseThingHandler {
                     Channel pwm = ChannelBuilder.create(pwmUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_PWM))
-                            .withLabel(label + " PWM").withAcceptedItemType("Number").build();
+                            .withLabel(channelLabel(label, translator.get("channel-type.megad.pwm.label", "PWM")))
+                            .withAcceptedItemType("Number").build();
                     channelList.add(pwm);
                     ChannelUID dimmerUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_DIMMER);
                     Channel dimmer = ChannelBuilder.create(dimmerUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_DIMMER))
-                            .withLabel(label + " Dimmer").withAcceptedItemType("Dimmer").build();
+                            .withLabel(channelLabel(label, translator.get("channel-type.megad.dimmer.label", "Dimmer")))
+                            .withAcceptedItemType("Dimmer").build();
                     channelList.add(dimmer);
                 } else if (port.getM().equals(MegaDModesEnum.DS2413)) {
                     ChannelUID ds2413aUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_DS2413_A);
                     Channel ds2413a = ChannelBuilder.create(ds2413aUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_DS2413))
-                            .withLabel(label + " DS2413 PORT A").withAcceptedItemType("Switch").build();
+                            .withLabel(channelLabel(channelLabel(label,
+                                    translator.get("channel-type.megad.ds2413.label", "DS2413 Output")), "A"))
+                            .withAcceptedItemType("Switch").build();
                     channelList.add(ds2413a);
                     ChannelUID ds2413bUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_DS2413_B);
                     Channel ds2413b = ChannelBuilder.create(ds2413bUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_DS2413))
-                            .withLabel(label + " DS2413 PORT B").withAcceptedItemType("Switch").build();
+                            .withLabel(channelLabel(channelLabel(label,
+                                    translator.get("channel-type.megad.ds2413.label", "DS2413 Output")), "B"))
+                            .withAcceptedItemType("Switch").build();
                     channelList.add(ds2413b);
                 }
 
@@ -643,7 +671,8 @@ public class MegaDPortsHandler extends BaseThingHandler {
                 Channel adc = ChannelBuilder.create(adcUID)
                         .withType(
                                 new ChannelTypeUID(MegaDBindingConstants.BINDING_ID, MegaDBindingConstants.CHANNEL_ADC))
-                        .withLabel(label + " ADC").withAcceptedItemType("Number").build();
+                        .withLabel(channelLabel(label, translator.get("channel-type.megad.adc.label", "ADC value")))
+                        .withAcceptedItemType("Number").build();
                 channelList.add(adc);
             } else if (portType.equals(MegaDTypesEnum.DSEN)) {
                 if (port.getSenType().equals(MegaDDsenEnum.DHT11)) {
@@ -651,28 +680,34 @@ public class MegaDPortsHandler extends BaseThingHandler {
                     Channel dhtTemp = ChannelBuilder.create(dhtTempUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_TEMP))
-                            .withLabel(label + " DHT 11 Temperature").withAcceptedItemType("Number:Temperature")
-                            .build();
+                            .withLabel(channelLabel(channelLabel(label, "DHT 11"),
+                                    translator.get("channel-type.megad.temp.label", "Temperature")))
+                            .withAcceptedItemType("Number:Temperature").build();
                     channelList.add(dhtTemp);
                     ChannelUID dhtHumUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_HUM);
                     Channel dhtHum = ChannelBuilder.create(dhtHumUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_HUM))
-                            .withLabel(label + " DHT 11 Humidity").withAcceptedItemType("Number:Dimensionless").build();
+                            .withLabel(channelLabel(channelLabel(label, "DHT 11"),
+                                    translator.get("channel-type.megad.humidity.label", "Humidity")))
+                            .withAcceptedItemType("Number:Dimensionless").build();
                     channelList.add(dhtHum);
                 } else if (port.getSenType().equals(MegaDDsenEnum.DHT22)) {
                     ChannelUID dhtTempUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_TEMP);
                     Channel dhtTemp = ChannelBuilder.create(dhtTempUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_TEMP))
-                            .withLabel(label + " DHT 22 Temperature").withAcceptedItemType("Number:Temperature")
-                            .build();
+                            .withLabel(channelLabel(channelLabel(label, "DHT 22"),
+                                    translator.get("channel-type.megad.temp.label", "Temperature")))
+                            .withAcceptedItemType("Number:Temperature").build();
                     channelList.add(dhtTemp);
                     ChannelUID dhtHumUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_HUM);
                     Channel dhtHum = ChannelBuilder.create(dhtHumUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_HUM))
-                            .withLabel(label + " DHT 22 Humidity").withAcceptedItemType("Number:Dimensionless").build();
+                            .withLabel(channelLabel(channelLabel(label, "DHT 22"),
+                                    translator.get("channel-type.megad.humidity.label", "Humidity")))
+                            .withAcceptedItemType("Number:Dimensionless").build();
                     channelList.add(dhtHum);
                 } else if (port.getSenType().equals(MegaDDsenEnum.ONEWIREBUS)) {
                     String response = httpHelper
@@ -691,7 +726,8 @@ public class MegaDPortsHandler extends BaseThingHandler {
                                 Channel onewireTemp = ChannelBuilder.create(onewireTempUID)
                                         .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                                 MegaDBindingConstants.CHANNEL_1WTEMP))
-                                        .withLabel(label + " " + address + " Temperature")
+                                        .withLabel(channelLabel(channelLabel(label, address),
+                                                translator.get("channel-type.megad.temp.label", "Temperature")))
                                         .withAcceptedItemType("Number:Temperature").withConfiguration(configuration)
                                         .build();
                                 channelList.add(onewireTemp);
@@ -703,22 +739,26 @@ public class MegaDPortsHandler extends BaseThingHandler {
                     Channel onewire = ChannelBuilder.create(onewireUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_TEMP))
-                            .withLabel(label + " 1w sensor").withAcceptedItemType("Number:Temperature").build();
+                            .withLabel(channelLabel(label,
+                                    translator.get("channel-type.megad.onewire.label", "Temperature Onewire")))
+                            .withAcceptedItemType("Number:Temperature").build();
                     channelList.add(onewire);
                     ChannelUID directionUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_DIRECTION);
                     Channel direction = ChannelBuilder.create(directionUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_DIRECTION))
-                            .withLabel(label + " direction Trigger").withKind(ChannelKind.TRIGGER)
-                            .withAcceptedItemType("String").build();
+                            .withLabel(channelLabel(label,
+                                    translator.get("channel-type.megad.direction.label", "Direction")))
+                            .withKind(ChannelKind.TRIGGER).withAcceptedItemType("String").build();
                     channelList.add(direction);
                 } else if (port.getSenType().equals(MegaDDsenEnum.IB)) {
                     ChannelUID ibuttonUID = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_IB);
                     Channel ibutton = ChannelBuilder.create(ibuttonUID)
                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                     MegaDBindingConstants.CHANNEL_IB))
-                            .withKind(ChannelKind.TRIGGER).withLabel(label + " IButton").withAcceptedItemType("String")
-                            .build();
+                            .withKind(ChannelKind.TRIGGER)
+                            .withLabel(channelLabel(label, translator.get("channel-type.megad.ib.label", "Ibutton")))
+                            .withAcceptedItemType("String").build();
                     channelList.add(ibutton);
                 }
                 properties.put("Sensor:", port.getSenType().toString());
@@ -736,8 +776,10 @@ public class MegaDPortsHandler extends BaseThingHandler {
                                 Channel extIn = ChannelBuilder.create(extInUID)
                                         .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                                 MegaDBindingConstants.CHANNEL_EXTENDER_OUT))
-                                        .withLabel(label + "extender port " + i + " out").withAcceptedItemType("Switch")
-                                        .withConfiguration(channelConfiguration).build();
+                                        .withLabel(channelLabel(channelLabel(label,
+                                                translator.get("channel-type.megad.extout.label", "Extender output")),
+                                                String.valueOf(i)))
+                                        .withAcceptedItemType("Switch").withConfiguration(channelConfiguration).build();
                                 mergeOrAddChannel(existingChannelList, channelList, extIn);
                             } else if (extPort.getEty().equals(MegaDExtendedTypeEnum.PWM)) {
                                 Configuration channelConfiguration = new Configuration();
@@ -748,7 +790,10 @@ public class MegaDPortsHandler extends BaseThingHandler {
                                 Channel extPwm = ChannelBuilder.create(extPwmUID)
                                         .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                                 MegaDBindingConstants.CHANNEL_EXTENDER_PWM))
-                                        .withLabel(label + "extender port " + i + " PWM")
+                                        .withLabel(channelLabel(
+                                                channelLabel(label,
+                                                        translator.get("channel-type.megad.extpwm.label", "PWM")),
+                                                String.valueOf(i)))
                                         .withConfiguration(channelConfiguration).withAcceptedItemType("Dimmer").build();
                                 if (existingChannelList.stream().anyMatch(cn -> cn.getUID().equals(extPwm.getUID()))) {
                                     Channel foundedChannel = existingChannelList.stream()
@@ -791,8 +836,10 @@ public class MegaDPortsHandler extends BaseThingHandler {
                                 Channel extIn = ChannelBuilder.create(extInUID)
                                         .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                                 MegaDBindingConstants.CHANNEL_EXTENDER_IN))
-                                        .withLabel(label + "extender port " + i + " in").withAcceptedItemType("Switch")
-                                        .withConfiguration(channelConfiguration).build();
+                                        .withLabel(channelLabel(channelLabel(label,
+                                                translator.get("channel-type.megad.extin.label", "Extender input")),
+                                                String.valueOf(i)))
+                                        .withAcceptedItemType("Switch").withConfiguration(channelConfiguration).build();
                                 mergeOrAddChannel(existingChannelList, channelList, extIn);
                                 // channelList.add(extIn);
                             } else if (extPort.getEty().equals(MegaDExtendedTypeEnum.OUT)) {
@@ -804,8 +851,10 @@ public class MegaDPortsHandler extends BaseThingHandler {
                                 Channel extIn = ChannelBuilder.create(extInUID)
                                         .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                                 MegaDBindingConstants.CHANNEL_EXTENDER_OUT))
-                                        .withLabel(label + "extender port " + i + " out").withAcceptedItemType("Switch")
-                                        .withConfiguration(channelConfiguration).build();
+                                        .withLabel(channelLabel(channelLabel(label,
+                                                translator.get("channel-type.megad.extout.label", "Extender output")),
+                                                String.valueOf(i)))
+                                        .withAcceptedItemType("Switch").withConfiguration(channelConfiguration).build();
                                 // channelList.add(extIn);
                                 mergeOrAddChannel(existingChannelList, channelList, extIn);
                             }
@@ -850,16 +899,18 @@ public class MegaDPortsHandler extends BaseThingHandler {
                                     Channel lcd1602Line1 = ChannelBuilder.create(lcd1602Line1UID)
                                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                                     MegaDBindingConstants.CHANNEL_LINE1))
-                                            .withLabel(label + " " + "LCD1602 line 1").withAcceptedItemType("String")
-                                            .build();
+                                            .withLabel(channelLabel(channelLabel(label, "LCD1602"),
+                                                    translator.get("channel-type.megad.line1.label", "Line 1")))
+                                            .withAcceptedItemType("String").build();
                                     channelList.add(lcd1602Line1);
                                     ChannelUID lcd1602Line2UID = new ChannelUID(thing.getUID(),
                                             MegaDBindingConstants.CHANNEL_LINE2);
                                     Channel lcd1602Line2 = ChannelBuilder.create(lcd1602Line2UID)
                                             .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID,
                                                     MegaDBindingConstants.CHANNEL_LINE2))
-                                            .withLabel(label + " " + "LCD1602 line 2").withAcceptedItemType("String")
-                                            .build();
+                                            .withLabel(channelLabel(channelLabel(label, "LCD1602"),
+                                                    translator.get("channel-type.megad.line2.label", "Line 2")))
+                                            .withAcceptedItemType("String").build();
                                     channelList.add(lcd1602Line2);
                                 } else {
                                     String getDevName = httpHelper.request("http://"

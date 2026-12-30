@@ -20,6 +20,8 @@ import java.util.Set;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.eclipse.jdt.annotation.Nullable;
 import org.openhab.binding.megad.internal.MegaDEventSubscriber;
+import org.openhab.core.i18n.LocaleProvider;
+import org.openhab.core.i18n.TranslationProvider;
 import org.openhab.core.io.net.http.HttpClientFactory;
 import org.openhab.core.thing.Bridge;
 import org.openhab.core.thing.Thing;
@@ -49,6 +51,8 @@ public class MegaDHandlerFactory extends BaseThingHandlerFactory {
     private final ItemChannelLinkRegistry link;
     private final HttpClientFactory httpClientFactory;
     private final MegaDEventSubscriber eventSubscriber;
+    private final TranslationProvider translationProvider;
+    private final LocaleProvider localeProvider;
 
     private static final Set<ThingTypeUID> SUPPORTED_THING_TYPES_UIDS = new HashSet<>();
     static {
@@ -60,10 +64,13 @@ public class MegaDHandlerFactory extends BaseThingHandlerFactory {
 
     @Activate
     public MegaDHandlerFactory(final @Reference ItemChannelLinkRegistry link,
-            @Reference HttpClientFactory httpClientFactory, @Reference MegaDEventSubscriber eventSubscriber) {
+            @Reference HttpClientFactory httpClientFactory, @Reference MegaDEventSubscriber eventSubscriber,
+            @Reference TranslationProvider translationProvider, @Reference LocaleProvider localeProvider) {
         this.link = link;
         this.httpClientFactory = httpClientFactory;
         this.eventSubscriber = eventSubscriber;
+        this.translationProvider = translationProvider;
+        this.localeProvider = localeProvider;
     }
 
     @Override
@@ -77,9 +84,10 @@ public class MegaDHandlerFactory extends BaseThingHandlerFactory {
         if (thingTypeUID.equals(THING_TYPE_DEVICE)) {
             return new MegaDDeviceHandler((Bridge) thing, httpClientFactory);
         } else if (thingTypeUID.equals(THING_TYPE_RS485)) {
-            return new MegaDRs485Handler(thing, httpClientFactory);
+            return new MegaDRs485Handler(thing, httpClientFactory, translationProvider, localeProvider);
         } else if (thingTypeUID.equals(THING_TYPE_PORT)) {
-            return new MegaDPortsHandler(thing, link, httpClientFactory, eventSubscriber);
+            return new MegaDPortsHandler(thing, link, httpClientFactory, eventSubscriber, translationProvider,
+                    localeProvider);
         } else if (thingTypeUID.equals(THING_TYPE_RGB)) {
             return new MegaDRGBHandler(thing, httpClientFactory, link);
         }

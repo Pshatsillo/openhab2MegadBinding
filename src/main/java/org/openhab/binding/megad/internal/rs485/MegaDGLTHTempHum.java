@@ -19,6 +19,7 @@ import java.util.Objects;
 import org.eclipse.jdt.annotation.NonNullByDefault;
 import org.openhab.binding.megad.internal.MegaDBindingConstants;
 import org.openhab.binding.megad.internal.MegaDHttpHelpers;
+import org.openhab.binding.megad.internal.MegaDTranslator;
 import org.openhab.binding.megad.internal.handler.MegaDDeviceHandler;
 import org.openhab.core.io.net.http.HttpClientFactory;
 import org.openhab.core.thing.Channel;
@@ -37,10 +38,13 @@ public class MegaDGLTHTempHum implements MegaDRS485Interface {
     String address;
     MegaDDeviceHandler bridgeHandler;
     private final MegaDHttpHelpers httpHelper = new MegaDHttpHelpers();
+    private final MegaDTranslator translator;
 
-    public MegaDGLTHTempHum(MegaDDeviceHandler bridgeHandler, String address, HttpClientFactory httpClientFactory) {
+    public MegaDGLTHTempHum(MegaDDeviceHandler bridgeHandler, String address, HttpClientFactory httpClientFactory,
+            MegaDTranslator translator) {
         this.address = address;
         this.bridgeHandler = bridgeHandler;
+        this.translator = translator;
         httpHelper.setHttpClient(httpClientFactory.getCommonHttpClient());
     }
 
@@ -74,11 +78,13 @@ public class MegaDGLTHTempHum implements MegaDRS485Interface {
         ChannelUID temperature = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_TEMP);
         Channel temperatureCH = ChannelBuilder.create(temperature)
                 .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID, MegaDBindingConstants.CHANNEL_TEMP))
-                .withLabel("Temperature").withAcceptedItemType("Number:Temperature").build();
+                .withLabel(translator.get("channel-type.megad.temp.label", "Temperature"))
+                .withAcceptedItemType("Number:Temperature").build();
         ChannelUID humidity = new ChannelUID(thing.getUID(), MegaDBindingConstants.CHANNEL_HUM);
         Channel humidityCH = ChannelBuilder.create(humidity)
                 .withType(new ChannelTypeUID(MegaDBindingConstants.BINDING_ID, MegaDBindingConstants.CHANNEL_HUM))
-                .withLabel("Humidity").withAcceptedItemType("Number").build();
+                .withLabel(translator.get("channel-type.megad.humidity.label", "Humidity"))
+                .withAcceptedItemType("Number").build();
         channelList.add(temperatureCH);
         channelList.add(humidityCH);
         return channelList;
