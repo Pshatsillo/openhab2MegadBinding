@@ -140,9 +140,27 @@ class MegaDThingMetadataTest {
         }
     }
 
+    @Test
+    void russianTranslationsCoverAllDefaultKeys() throws IOException {
+        Properties defaults = loadTranslations();
+        Properties russian = loadTranslations("megad_ru.properties");
+
+        assertEquals(defaults.keySet(), russian.keySet());
+        for (String key : defaults.stringPropertyNames()) {
+            String translation = russian.getProperty(key);
+            assertNotNull(translation, () -> "Missing Russian translation for " + key);
+            assertFalse(translation.isBlank(), () -> "Empty Russian translation for " + key);
+        }
+        assertEquals("Привязка MegaD", russian.getProperty("addon.megad.name"));
+    }
+
     private static Properties loadTranslations() throws IOException {
+        return loadTranslations("megad.properties");
+    }
+
+    private static Properties loadTranslations(String fileName) throws IOException {
         Properties properties = new Properties();
-        try (Reader reader = Files.newBufferedReader(RESOURCES.resolve(Path.of("i18n", "megad.properties")),
+        try (Reader reader = Files.newBufferedReader(RESOURCES.resolve(Path.of("i18n", fileName)),
                 StandardCharsets.UTF_8)) {
             properties.load(reader);
         }
