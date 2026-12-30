@@ -67,8 +67,9 @@ public class MegaDHTTPCallback extends HttpServlet {
         try {
             processRequest(remoteAddr, query, resp);
         } catch (Exception e) {
-            logger.error("Error processing callback from {}: {}", remoteAddr, e.getMessage());
+            logger.error("Error processing callback from {} with query '{}'", remoteAddr, query, e);
             resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            return;
         }
 
         sendEmptyResponse(resp);
@@ -233,11 +234,10 @@ public class MegaDHTTPCallback extends HttpServlet {
      * Send empty success response
      */
     private void sendEmptyResponse(HttpServletResponse resp) {
-        resp.setContentType(MediaType.TEXT_HTML);
         resp.setStatus(HttpServletResponse.SC_OK);
-        resp.setHeader("Content-Length", "0");
-        resp.setHeader("Connection", "close");
+        resp.setContentType(MediaType.TEXT_HTML);
         resp.setCharacterEncoding("utf-8");
+        resp.setContentLength(0);
     }
 
     /**

@@ -61,6 +61,8 @@ class MegaDHTTPCallbackTest {
         verify(registered.handler()).updatePort("pt=5&m=1");
         verify(response).setStatus(HttpServletResponse.SC_OK);
         verify(response).setContentType("text/html");
+        verify(response).setContentLength(0);
+        verify(response, never()).setHeader("Connection", "close");
     }
 
     @Test
@@ -112,8 +114,20 @@ class MegaDHTTPCallbackTest {
 
         verify(response).setStatus(HttpServletResponse.SC_OK);
         verify(response).setContentType("text/html");
-        verify(response).setHeader("Content-Length", "0");
-        verify(response).setHeader("Connection", "close");
+        verify(response).setContentLength(0);
+        verify(response, never()).setHeader("Connection", "close");
+    }
+
+    @Test
+    void returnsInternalServerErrorWhenCallbackProcessingFails() {
+        RegisteredHandler registered = registerHandler(DEVICE_IP, "5", mock(MegaDHardware.class));
+        doThrow(new IllegalStateException("processing failed")).when(registered.handler()).updatePort(anyString());
+        HttpServletResponse response = mock(HttpServletResponse.class);
+
+        callback.doGet(request(DEVICE_IP, "pt=5"), response);
+
+        verify(response).setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+        verify(response, never()).setStatus(HttpServletResponse.SC_OK);
     }
 
     private static HttpServletRequest request(String remoteAddress, String query) {
